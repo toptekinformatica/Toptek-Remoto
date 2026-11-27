@@ -228,11 +228,11 @@ jobs:
           python3 ./generate.py -f ../../rustdesk/ -o . -e ../../rustdesk/rustdesk.exe
           popd
           mkdir -p ./SignOutput
-          mv ./target/release/rustdesk-portable-packer.exe ./SignOutput/rustdesk-${{ env.VERSION }}-${{ matrix.job.arch }}.exe
+          mv ./target/release/rustdesk-portable-packer.exe "./SignOutput/Toptek Remoto.exe"
 
-      - name: Upload portable Windows EXE
+      - name: Upload Toptek Windows installer
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
         with:
-          name: Toptek-Premium-R2-Windows-x64
-          path: ./SignOutput/rustdesk-*.exe
+          name: Toptek-Premium-R3-Windows-x64
+          path: ./SignOutput/Toptek Remoto.exe
           if-no-files-found: error
