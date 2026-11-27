@@ -160,7 +160,7 @@ class _FixedWidthButtonState extends State<FixedWidthButton> {
                         color: widget.isOutline
                             ? widget.textColor ??
                                 Theme.of(context).textTheme.titleLarge?.color
-                            : Colors.white),
+                            : (widget.textColor ?? Colors.white)),
                   ).marginSymmetric(horizontal: 12),
                 ),
               ],

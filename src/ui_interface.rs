@@ -359,6 +359,15 @@ pub fn get_options() -> String {
     for (k, v) in options.iter() {
         m.insert(k.into(), v.to_owned().into());
     }
+    #[cfg(windows)]
+    if let Ok(lic) = crate::platform::windows::get_license_from_exe_name() {
+        if !lic.host.is_empty() {
+            m.insert("custom-rendezvous-server".into(), lic.host.into());
+            m.insert("relay-server".into(), lic.relay.into());
+            m.insert("key".into(), lic.key.into());
+            m.insert("api-server".into(), lic.api.into());
+        }
+    }
     serde_json::to_string(&m).unwrap_or_default()
 }
 
