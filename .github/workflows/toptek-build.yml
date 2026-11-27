@@ -146,7 +146,12 @@ jobs:
         shell: bash
 
       - name: Build rustdesk
+        env:
+          TOPTEK_SERVER_CONFIG: ${{ secrets.TOPTEK_SERVER_CONFIG }}
         run: |
+          if ([string]::IsNullOrWhiteSpace($env:TOPTEK_SERVER_CONFIG)) { throw "Configure TOPTEK_SERVER_CONFIG in repository Actions secrets." }
+          python3 -c "import os,base64,json; s=os.environ['TOPTEK_SERVER_CONFIG'].strip()[::-1]; d=json.loads(base64.urlsafe_b64decode(s+'='*(-len(s)%4))); assert all(isinstance(d.get(k),str) and d[k] for k in ('host','relay','key'))"
+          if ($LASTEXITCODE -ne 0) { throw "Invalid Toptek server configuration." }
           # Windows: build RustDesk
           # --hwcodec is shared by all Windows targets; per-target extras (e.g. --vram) come from the matrix
           python3 .\build.py --portable --flutter --skip-portable-pack --hwcodec ${{ matrix.job.build-args }}
@@ -228,6 +233,6 @@ jobs:
       - name: Upload portable Windows EXE
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
         with:
-          name: Toptek-Premium-R1-Windows-x64
+          name: Toptek-Premium-R2-Windows-x64
           path: ./SignOutput/rustdesk-*.exe
           if-no-files-found: error
