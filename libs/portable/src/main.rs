@@ -283,7 +283,9 @@ fn main() -> Result<(), String> {
         }
         i += 1;
     }
-    let click_setup = args.is_empty() && arg_exe.to_lowercase().ends_with("install.exe");
+    // Toptek R3: the distributed Windows launcher opens the native installer.
+    let click_setup = args.is_empty()
+        && (cfg!(windows) || arg_exe.to_lowercase().ends_with("install.exe"));
     #[cfg(windows)]
     let quick_support = args.is_empty() && win::is_quick_support_exe(&arg_exe);
     #[cfg(not(windows))]
