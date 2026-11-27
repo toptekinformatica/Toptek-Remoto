@@ -2595,12 +2595,17 @@ class _AboutState extends State<_About> {
       final scrollController = ScrollController();
       return SingleChildScrollView(
         controller: scrollController,
-        child: _Card(title: translate('About RustDesk'), children: [
+        child: _Card(title: 'Toptek Remoto — RustDesk', children: [
           Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               const SizedBox(
                 height: 8.0,
+              ),
+              const Text('Toptek Informática — cliente baseado no RustDesk (AGPL-3.0).'),
+              InkWell(
+                onTap: () => launchUrlString('https://github.com/toptekinformatica/Toptek-Remoto/tree/toptek-premium'),
+                child: const Text('Código-fonte / Source code', style: linkStyle),
               ),
               SelectionArea(
                   child: Text('${translate('Version')}: $version')
