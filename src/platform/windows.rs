@@ -1772,11 +1772,13 @@ if exist \"{tmp_path}\\{app_name} Tray.lnk\" del /f /q \"{tmp_path}\\{app_name} 
     let src_exe = cur_exe.clone();
 
     // potential bug here: if run_cmd cancelled, but config file is changed.
-    if let Some(lic) = get_license() {
-        Config::set_option("key".into(), lic.key);
-        Config::set_option("custom-rendezvous-server".into(), lic.host);
-        Config::set_option("api-server".into(), lic.api);
-        Config::set_option("relay-server".into(), lic.relay);
+    if option_env!("TOPTEK_SERVER_CONFIG").is_none() {
+        if let Some(lic) = get_license() {
+            Config::set_option("key".into(), lic.key);
+            Config::set_option("custom-rendezvous-server".into(), lic.host);
+            Config::set_option("api-server".into(), lic.api);
+            Config::set_option("relay-server".into(), lic.relay);
+        }
     }
 
     let tray_shortcuts = if config::is_outgoing_only() {
@@ -2217,11 +2219,9 @@ pub fn get_license_from_exe_name() -> ResultType<CustomServer> {
     if let Ok(portable_exe) = std::env::var(PORTABLE_APPNAME_RUNTIME_ENV_KEY) {
         exe = portable_exe;
     }
-    // Toptek build configuration takes precedence over the portable filename.
-    if let Some(encoded) = option_env!("TOPTEK_SERVER_CONFIG") {
-        if !encoded.trim().is_empty() {
-            return get_custom_server_from_string(encoded.trim());
-        }
+    // Toptek builds use persisted network options, not a forced filename license.
+    if option_env!("TOPTEK_SERVER_CONFIG").is_some() {
+        bail!("Toptek server settings are managed through network options");
     }
     get_custom_server_from_string(&exe)
 }
@@ -2254,8 +2254,54 @@ pub fn is_win_10_or_greater() -> bool {
     unsafe { is_windows_10_or_greater() > 0 }
 }
 
+// Seed each configuration profile once. The marker is part of Config2 options
+// and travels with the existing IPC/config import mechanism.
+fn initialize_toptek_network_defaults(lic: CustomServer) {
+    const MARKER: &str = "toptek-network-initialized-r32";
+    const HOST: &str = "custom-rendezvous-server";
+    const RELAY: &str = "relay-server";
+    const KEY: &str = "key";
+    const API: &str = "api-server";
+    let mut options = Config::get_options();
+    if options.get(MARKER).map(String::as_str) == Some("Y") {
+        return;
+    }
+    let get = |k: &str| options.get(k).map(String::as_str).unwrap_or("");
+    let fresh = [HOST, RELAY, KEY, API].iter().all(|k| get(k).is_empty());
+    // Migrate only the known previous Toptek pair with the same public key.
+    let legacy = ["topteksuporte.tplinkdns.com", "topteksuporte.freeddns.org"]
+        .iter()
+        .any(|domain| {
+            (get(HOST) == *domain || get(HOST) == format!("{domain}:21116"))
+                && (get(RELAY) == *domain || get(RELAY) == format!("{domain}:21117"))
+                && get(KEY) == lic.key.as_str()
+                && get(API).is_empty()
+        });
+    if fresh || legacy {
+        options.insert(HOST.into(), lic.host);
+        options.insert(RELAY.into(), lic.relay);
+        options.insert(KEY.into(), lic.key);
+        options.insert(API.into(), lic.api);
+    }
+    options.insert(MARKER.into(), "Y".into());
+    Config::set_options(options);
+}
+
 pub fn bootstrap() -> bool {
-    if let Ok(lic) = get_license_from_exe_name() {
+    if let Some(encoded) = option_env!("TOPTEK_SERVER_CONFIG") {
+        // Do not touch destination timestamps before the existing import runs.
+        if !std::env::args_os().any(|arg| arg == "--import-config") {
+            match get_custom_server_from_string(encoded.trim()) {
+                Ok(lic) if !lic.host.is_empty() && !lic.key.is_empty() => {
+                    initialize_toptek_network_defaults(lic);
+                }
+                _ => {
+                    log::error!("Invalid embedded Toptek server configuration");
+                    return false;
+                }
+            }
+        }
+    } else if let Ok(lic) = get_license_from_exe_name() {
         *config::EXE_RENDEZVOUS_SERVER.write().unwrap() = lic.host.clone();
     }
 
