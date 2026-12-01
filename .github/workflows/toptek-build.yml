@@ -233,6 +233,6 @@ jobs:
       - name: Upload Toptek Windows installer
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
         with:
-          name: Toptek-Premium-R3.2-Windows-x64
+          name: Toptek-Premium-R4.0-Lab-Windows-x64
           path: ./SignOutput/Toptek Remoto.exe
           if-no-files-found: error
