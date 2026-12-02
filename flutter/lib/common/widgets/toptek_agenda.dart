@@ -3,9 +3,10 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import '../../common.dart';
+import '../../models/platform_model.dart';
 import 'peer_tab_page.dart';
 
-// Laboratory only: credentials never leave the local computer.
+// Agenda Toptek: HTTPS only, using the configured API server.
 class ToptekAgendaTabs extends StatefulWidget {
   const ToptekAgendaTabs({super.key});
   @override
@@ -31,6 +32,9 @@ class _AgendaError implements Exception {
   final int status;
   const _AgendaError(this.status);
 }
+class _AgendaConfigError implements Exception {
+  const _AgendaConfigError();
+}
 class _ToptekAgendaState extends State<ToptekAgenda> {
   final _client = http.Client();
   final _user = TextEditingController();
@@ -39,9 +43,21 @@ class _ToptekAgendaState extends State<ToptekAgenda> {
   String _token = '', _name = '', _message = '';
   bool _busy = false, _ready = false;
   Timer? _timer;
+  Uri? _sessionServer;
   List<Map<String, dynamic>> _companies = [], _computers = [];
-  Future<dynamic> _api(String path, {Map<String, dynamic>? body, String? token}) async {
-    final uri = Uri.parse('http://127.0.0.1:18080$path');
+  Future<Uri> _configuredServer() async {
+    final value = (await bind.mainGetOption(key: 'api-server')).trim();
+    final uri = Uri.tryParse(value);
+    if (uri == null || uri.scheme != 'https' || uri.host.isEmpty ||
+        uri.userInfo.isNotEmpty || uri.hasQuery || uri.hasFragment) {
+      throw const _AgendaConfigError();
+    }
+    return uri.replace(path: uri.path.replaceFirst(RegExp(r'/+$'), ''));
+  }
+  Future<dynamic> _api(String path, {Map<String, dynamic>? body, String? token, Uri? server}) async {
+    final base = server ?? _sessionServer;
+    if (base == null) throw const _AgendaConfigError();
+    final uri = base.replace(path: '${base.path}$path');
     final credential = token ?? _token;
     final req = http.Request(body == null ? 'GET' : 'POST', uri)
       ..followRedirects = false
@@ -57,21 +73,28 @@ class _ToptekAgendaState extends State<ToptekAgenda> {
   void _clear(String message) {
     _timer?.cancel();
     _token = ''; _name = ''; _ready = false;
+    _sessionServer = null;
     _companies = []; _computers = []; _message = message;
     _password.clear(); _search.clear();
   }
   String _error(Object e) {
+    if (e is _AgendaConfigError) {
+      return 'Configure um endereço HTTPS válido em Servidor da API.';
+    }
     if (e is _AgendaError) {
       if (e.status == 401) return 'Usuário ou senha inválidos / sessão encerrada.';
       if (e.status == 403) return 'Acesso negado.';
       if (e.status == 429) return 'Muitas tentativas. Aguarde alguns minutos.';
     }
-    return 'Agenda indisponível. Verifique o servidor local e tente novamente.';
+    return 'Agenda indisponível. Verifique o Servidor da API, a conexão e o certificado HTTPS.';
   }
   Future<void> _login() async {
     if (_busy || _user.text.trim().isEmpty || _password.text.isEmpty) return;
     setState(() { _busy = true; _message = ''; });
     try {
+      final server = await _configuredServer();
+      if (!mounted) return;
+      _sessionServer = server;
       final result = await _api('/api/login', body: {'username': _user.text.trim(), 'password': _password.text}, token: '');
       if (!mounted) return;
       _token = result['access_token'] as String;
@@ -116,8 +139,9 @@ class _ToptekAgendaState extends State<ToptekAgenda> {
   Future<void> _logout() async {
     if (_busy) return;
     final token = _token;
+    final server = _sessionServer;
     setState(() { _clear(''); _busy = true; });
-    try { await _api('/api/logout', body: {}, token: token); }
+    try { await _api('/api/logout', body: {}, token: token, server: server); }
     catch (_) { if (mounted) setState(() => _message = 'Sessão local encerrada; servidor não confirmou a saída.'); }
     finally { if (mounted) setState(() => _busy = false); }
   }
@@ -134,7 +158,7 @@ class _ToptekAgendaState extends State<ToptekAgenda> {
       if (_busy) const LinearProgressIndicator(),
       if (_message.isNotEmpty) Padding(padding: const EdgeInsets.all(8), child: Text(_message)),
       if (_token.isEmpty) Expanded(child: ListView(padding: const EdgeInsets.all(12), children: [
-        const Text('Agenda Toptek — Laboratório local'),
+        const Text('Agenda Toptek — Acesso profissional'),
         TextField(controller: _user, enabled: !_busy, decoration: const InputDecoration(labelText: 'Usuário')),
         TextField(controller: _password, enabled: !_busy, obscureText: true, decoration: const InputDecoration(labelText: 'Senha'), onSubmitted: (_) => _login()),
         const SizedBox(height: 12), ElevatedButton(onPressed: _busy ? null : _login, child: const Text('Entrar')),
