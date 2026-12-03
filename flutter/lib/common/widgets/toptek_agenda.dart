@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import '../../common.dart';
+import '../../consts.dart';
 import '../../models/platform_model.dart';
 import 'peer_tab_page.dart';
 
@@ -43,6 +44,32 @@ class _ToptekAgendaState extends State<ToptekAgenda> {
   String _token = '', _name = '', _message = '';
   bool _busy = false, _ready = false;
   Timer? _timer;
+  final Map<String, bool> _online = {};
+  final Map<String, DateTime> _seen = {};
+  static const _onlineEvent = 'callback_query_onlines';
+  static const _onlineHandler = 'toptek_agenda';
+  @override
+  void initState() {
+    super.initState();
+    platformFFI.registerEventHandler(_onlineEvent, _onlineHandler, (evt) async {
+      if (!mounted || !_ready || _token.isEmpty) return;
+      final allowed = _computers.map((p) => p['remote_id'].toString()).toSet();
+      setState(() {
+        for (final entry in {'onlines': true, 'offlines': false}.entries) {
+          for (final id in (evt[entry.key]?.toString() ?? '').split(',')) {
+            if (allowed.contains(id)) { _online[id] = entry.value; _seen[id] = DateTime.now(); }
+          }
+        }
+      });
+    });
+  }
+  void _queryStatus() {
+    final ids = _computers.where((p) => _companies.any((c) => c['id'] == p['company'])).map((p) => p['remote_id'].toString()).where((id) => id.isNotEmpty).toSet();
+    _online.removeWhere((id, _) => !ids.contains(id));
+    _seen.removeWhere((id, _) => !ids.contains(id));
+    if (ids.isNotEmpty) bind.queryOnlines(ids: ids.toList());
+  }
+  bool? _status(String id) => _seen[id] == null || DateTime.now().difference(_seen[id]!) > const Duration(seconds: 45) ? null : _online[id];
   Uri? _sessionServer;
   List<Map<String, dynamic>> _companies = [], _computers = [];
   Future<Uri> _configuredServer() async {
@@ -74,7 +101,7 @@ class _ToptekAgendaState extends State<ToptekAgenda> {
     _timer?.cancel();
     _token = ''; _name = ''; _ready = false;
     _sessionServer = null;
-    _companies = []; _computers = []; _message = message;
+    _companies = []; _computers = []; _online.clear(); _seen.clear(); _message = message;
     _password.clear(); _search.clear();
   }
   String _error(Object e) {
@@ -116,14 +143,15 @@ class _ToptekAgendaState extends State<ToptekAgenda> {
     final computers = (await _api('/agenda/computers', token: token) as List).cast<Map<String, dynamic>>();
     if (!mounted || token != _token) return;
     setState(() { _companies = companies; _computers = computers; _ready = true; _message = ''; });
+    _queryStatus();
   }
-  Future<void> _refresh({String? remoteId}) async {
+  Future<void> _refresh({String? remoteId, String action = 'connect'}) async {
     if (_busy || _token.isEmpty) return;
     setState(() => _busy = true);
     try {
       await _load();
       if (mounted && remoteId != null && _ready && _computers.any((p) => p['remote_id'] == remoteId && _companies.any((c) => c['id'] == p['company']))) {
-        connect(context, remoteId);
+        await _perform(remoteId, action);
       }
     } catch (e) {
       if (!mounted) return;
@@ -135,6 +163,92 @@ class _ToptekAgendaState extends State<ToptekAgenda> {
         }
       });
     } finally { if (mounted) setState(() => _busy = false); }
+  }
+  Future<void> _perform(String id, String action) async {
+    if (action == 'shortcut') { bind.mainCreateShortcut(id: id); return; }
+    if (action == 'forget') { await bind.mainForgetPassword(id: id); return; }
+    if (action == 'favorite') {
+      final favs = (await bind.mainGetFav()).toList();
+      if (!favs.contains(id)) { favs.add(id); await bind.mainStoreFav(favs: favs); bind.mainLoadFavPeers(); }
+      return;
+    }
+    if (action == 'relay') {
+      final current = option2bool(kOptionForceAlwaysRelay, await bind.mainGetPeerOption(id: id, key: kOptionForceAlwaysRelay));
+      await bind.mainSetPeerOption(id: id, key: kOptionForceAlwaysRelay, value: bool2option(kOptionForceAlwaysRelay, !current));
+      return;
+    }
+    if (action == 'admin') setEnvTerminalAdmin();
+    if (!mounted) return;
+    connect(context, id,
+      isFileTransfer: action == 'files',
+      isViewCamera: action == 'camera',
+      isTerminal: action == 'terminal' || action == 'admin',
+      isTcpTunneling: action == 'tcp',
+      isRDP: action == 'rdp',
+      loginMethod: action == 'approval' ? 'request-approval' : '');
+  }
+  Widget _computerTile(Map<String, dynamic> p) {
+    final id = p['remote_id'].toString();
+    final status = _status(id);
+    final enabled = _ready && !_busy;
+    final actions = <String, String>{
+      'connect': 'Conectar', 'files': 'Transferir arquivos',
+      'camera': 'Visualizar câmera', 'terminal': 'Terminal (beta)',
+      if (isWindows) 'admin': 'Terminal como administrador (beta)',
+      if (isDesktop) 'tcp': 'Tunelamento TCP',
+      if (isWindows) 'rdp': 'RDP',
+      'approval': 'Solicitar aprovação',
+      'relay': 'Alternar uso obrigatório de relay',
+      if (isWindows) 'shortcut': 'Criar atalho na Área de Trabalho',
+      'forget': 'Limpar senha salva', 'favorite': 'Adicionar aos favoritos locais',
+    };
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+      child: Material(
+        color: Theme.of(context).colorScheme.onSurface.withOpacity(0.05),
+        borderRadius: BorderRadius.circular(4),
+        child: ListTile(
+          dense: true,
+          visualDensity: VisualDensity.compact,
+          contentPadding: const EdgeInsets.symmetric(horizontal: 8),
+          minLeadingWidth: 28,
+          horizontalTitleGap: 8,
+          leading: Tooltip(
+            message: status == null ? 'Verificando' : status ? 'Online' : 'Offline',
+            child: Stack(clipBehavior: Clip.none, children: [
+              const Icon(Icons.computer, size: 24),
+              Positioned(right: -3, bottom: -2, child: Container(width: 9, height: 9,
+                decoration: BoxDecoration(shape: BoxShape.circle,
+                  color: status == null ? Colors.grey : status ? Colors.green : Colors.orange))),
+            ]),
+          ),
+          title: Text(p['name'].toString(), maxLines: 1, overflow: TextOverflow.ellipsis),
+          subtitle: Text('${p['department']} | ID: $id', maxLines: 1, overflow: TextOverflow.ellipsis),
+          trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+            TextButton(onPressed: enabled ? () => _refresh(remoteId: id) : null, child: const Text('Conectar')),
+            PopupMenuButton<String>(
+              enabled: enabled,
+              tooltip: 'Mais opções',
+              onSelected: (action) async {
+                if (action == 'forget') {
+                  final confirmed = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
+                    title: const Text('Limpar senha salva?'),
+                    content: const Text('A senha local deste computador será esquecida.'),
+                    actions: [
+                      TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancelar')),
+                      TextButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Confirmar')),
+                    ],
+                  ));
+                  if (confirmed != true || !mounted) return;
+                }
+                await _refresh(remoteId: id, action: action);
+              },
+              itemBuilder: (_) => actions.entries.map((e) => PopupMenuItem<String>(value: e.key, child: Text(e.value))).toList(),
+            ),
+          ]),
+        ),
+      ),
+    );
   }
   Future<void> _logout() async {
     if (_busy) return;
@@ -148,6 +262,7 @@ class _ToptekAgendaState extends State<ToptekAgenda> {
   @override
   void dispose() {
     _timer?.cancel(); _client.close();
+    platformFFI.unregisterEventHandler(_onlineEvent, _onlineHandler);
     _user.dispose(); _password.dispose(); _search.dispose();
     super.dispose();
   }
@@ -171,9 +286,9 @@ class _ToptekAgendaState extends State<ToptekAgenda> {
           if (_ready && _companies.isEmpty) const Text('Nenhuma empresa autorizada.'),
           for (final c in _companies) ...[
             if (c['name'].toString().toLowerCase().contains(q) || _computers.any((p) => p['company'] == c['id'] && _matches(c,p,q))) ...[
-              Padding(padding: const EdgeInsets.all(8), child: Text(c['name'].toString(), style: const TextStyle(color: Color(0xffff861c), fontWeight: FontWeight.bold))),
+              Padding(padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3), child: Text(c['name'].toString(), style: const TextStyle(color: Color(0xffff861c), fontWeight: FontWeight.bold))),
               for (final p in _computers.where((p) => p['company'] == c['id'] && _matches(c,p,q)))
-                ListTile(leading: const Icon(Icons.computer), title: Text(p['name'].toString()), subtitle: Text('${p['department']} | ID: ${p['remote_id']}'), trailing: TextButton(onPressed: !_ready || _busy ? null : () => _refresh(remoteId: p['remote_id'] as String), child: const Text('Conectar'))),
+                _computerTile(p),
             ],
           ],
         ])),
