@@ -180,6 +180,7 @@ void runMobileApp() async {
       'custom-rendezvous-server': 'suporte.toptekinfo.com.br:21116',
       'relay-server': 'suporte.toptekinfo.com.br:21117',
       'api-server': 'https://agenda.toptekinfo.com.br:9443',
+      'key': 'VbzCLUTDTWYB11mr79uebReQKG2YiZtnhVzJiycg050=',
     };
     for (final entry in defaults.entries) {
       if ((await bind.mainGetOption(key: entry.key)).trim().isEmpty) {
