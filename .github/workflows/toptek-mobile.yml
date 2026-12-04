@@ -140,6 +140,12 @@ jobs:
         working-directory: flutter
         run: |
           test -s ../res/toptek-mobile-icon.png
+          cp ../res/toptek-mobile-icon.png assets/toptek-mobile-icon.png
+          if [ "$(uname)" = Darwin ]; then
+            for f in ios/Runner/Assets.xcassets/LaunchImage.imageset/*.png; do
+              cp ../res/toptek-mobile-icon.png "$f"
+            done
+          fi
           cat > flutter_launcher_icons.yaml <<'EOF'
           flutter_launcher_icons:
             android: true
@@ -350,6 +356,12 @@ jobs:
         working-directory: flutter
         run: |
           test -s ../res/toptek-mobile-icon.png
+          cp ../res/toptek-mobile-icon.png assets/toptek-mobile-icon.png
+          if [ "$(uname)" = Darwin ]; then
+            for f in ios/Runner/Assets.xcassets/LaunchImage.imageset/*.png; do
+              cp ../res/toptek-mobile-icon.png "$f"
+            done
+          fi
           cat > flutter_launcher_icons.yaml <<'EOF'
           flutter_launcher_icons:
             android: true
