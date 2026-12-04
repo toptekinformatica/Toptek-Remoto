@@ -175,7 +175,21 @@ void runMainApp(bool startService) async {
 
 void runMobileApp() async {
   await initEnv(kAppTypeMain);
-  checkUpdate();
+  if (isMobile) {
+    const defaults = <String, String>{
+      'custom-rendezvous-server': 'suporte.toptekinfo.com.br:21116',
+      'relay-server': 'suporte.toptekinfo.com.br:21117',
+      'api-server': 'https://agenda.toptekinfo.com.br:9443',
+    };
+    for (final entry in defaults.entries) {
+      if ((await bind.mainGetOption(key: entry.key)).trim().isEmpty) {
+        await bind.mainSetOption(key: entry.key, value: entry.value);
+      }
+    }
+    await bind.mainCheckConnectStatus();
+  } else {
+    checkUpdate();
+  }
   if (isAndroid) androidChannelInit();
   if (isAndroid) platformFFI.syncAndroidServiceAppDirConfigPath();
   draggablePositions.load();
