@@ -83,10 +83,12 @@ class HomePageState extends State<HomePage> {
             key: navigationBarKey,
             items: _pages
                 .map((page) =>
-                    BottomNavigationBarItem(icon: page.icon, label: page.title))
+                    BottomNavigationBarItem(icon: page.icon, label: page is ServerPage ? 'Compartilhar' : page.title))
                 .toList(),
             currentIndex: _selectedIndex,
             type: BottomNavigationBarType.fixed,
+            selectedFontSize: 12,
+            unselectedFontSize: 11,
             selectedItemColor: MyTheme.accent, //
             unselectedItemColor: MyTheme.darkGray,
             onTap: (index) => setState(() {
