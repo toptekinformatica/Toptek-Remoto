@@ -14,7 +14,7 @@ class ToptekAgendaTabs extends StatefulWidget {
   State<ToptekAgendaTabs> createState() => _ToptekAgendaTabsState();
 }
 class _ToptekAgendaTabsState extends State<ToptekAgendaTabs> {
-  int _index = 0;
+  int _index = isMobile ? 1 : 0;
   @override
   Widget build(BuildContext context) => Column(children: [
     Row(children: [
@@ -208,8 +208,9 @@ class _ToptekAgendaState extends State<ToptekAgenda> {
         color: Theme.of(context).colorScheme.onSurface.withOpacity(0.05),
         borderRadius: BorderRadius.circular(4),
         child: ListTile(
-          dense: true,
-          visualDensity: VisualDensity.compact,
+          dense: !isMobile,
+          visualDensity: isMobile ? VisualDensity.standard : VisualDensity.compact,
+          onTap: isMobile && enabled ? () => _refresh(remoteId: id) : null,
           contentPadding: const EdgeInsets.symmetric(horizontal: 8),
           minLeadingWidth: 28,
           horizontalTitleGap: 8,
@@ -225,7 +226,10 @@ class _ToptekAgendaState extends State<ToptekAgenda> {
           title: Text(p['name'].toString(), maxLines: 1, overflow: TextOverflow.ellipsis),
           subtitle: Text('${p['department']} | ID: $id', maxLines: 1, overflow: TextOverflow.ellipsis),
           trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-            TextButton(onPressed: enabled ? () => _refresh(remoteId: id) : null, child: const Text('Conectar')),
+            if (isMobile)
+              IconButton(tooltip: 'Conectar', onPressed: enabled ? () => _refresh(remoteId: id) : null, icon: const Icon(Icons.play_arrow_rounded))
+            else
+              TextButton(onPressed: enabled ? () => _refresh(remoteId: id) : null, child: const Text('Conectar')),
             PopupMenuButton<String>(
               enabled: enabled,
               tooltip: 'Mais opções',
@@ -274,8 +278,8 @@ class _ToptekAgendaState extends State<ToptekAgenda> {
       if (_message.isNotEmpty) Padding(padding: const EdgeInsets.all(8), child: Text(_message)),
       if (_token.isEmpty) Expanded(child: ListView(padding: const EdgeInsets.all(12), children: [
         const Text('Agenda Toptek — Acesso profissional'),
-        TextField(controller: _user, enabled: !_busy, decoration: const InputDecoration(labelText: 'Usuário')),
-        TextField(controller: _password, enabled: !_busy, obscureText: true, decoration: const InputDecoration(labelText: 'Senha'), onSubmitted: (_) => _login()),
+        TextField(controller: _user, enabled: !_busy, autocorrect: false, enableSuggestions: false, decoration: const InputDecoration(labelText: 'Usuário')),
+        TextField(controller: _password, enabled: !_busy, obscureText: true, autocorrect: false, enableSuggestions: false, decoration: const InputDecoration(labelText: 'Senha'), onSubmitted: (_) => _login()),
         const SizedBox(height: 12), ElevatedButton(onPressed: _busy ? null : _login, child: const Text('Entrar')),
       ])) else ...[
         Row(children: [Expanded(child: Text(_name, overflow: TextOverflow.ellipsis)),
