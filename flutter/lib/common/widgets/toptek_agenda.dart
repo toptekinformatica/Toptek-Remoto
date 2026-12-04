@@ -208,8 +208,8 @@ class _ToptekAgendaState extends State<ToptekAgenda> {
         color: Theme.of(context).colorScheme.onSurface.withOpacity(0.05),
         borderRadius: BorderRadius.circular(4),
         child: ListTile(
-          dense: !isMobile,
-          visualDensity: isMobile ? VisualDensity.standard : VisualDensity.compact,
+          dense: true,
+          visualDensity: VisualDensity.compact,
           onTap: isMobile && enabled ? () => _refresh(remoteId: id) : null,
           contentPadding: const EdgeInsets.symmetric(horizontal: 8),
           minLeadingWidth: 28,
@@ -224,7 +224,7 @@ class _ToptekAgendaState extends State<ToptekAgenda> {
             ]),
           ),
           title: Text(p['name'].toString(), maxLines: 1, overflow: TextOverflow.ellipsis),
-          subtitle: Text('${p['department']} | ID: $id', maxLines: 1, overflow: TextOverflow.ellipsis),
+          subtitle: Text('${p['department']?.toString().trim().isNotEmpty == true ? "${p['department']} | " : ""}ID: $id', maxLines: 1, overflow: TextOverflow.ellipsis),
           trailing: Row(mainAxisSize: MainAxisSize.min, children: [
             if (isMobile)
               IconButton(tooltip: 'Conectar', onPressed: enabled ? () => _refresh(remoteId: id) : null, icon: const Icon(Icons.play_arrow_rounded))
