@@ -149,10 +149,15 @@ jobs:
             android: true
             ios: false
             image_path: "../res/toptek-mobile-icon.png"
+            adaptive_icon_background: "#000000"
+            adaptive_icon_foreground: "../res/toptek-mobile-icon.png"
+            adaptive_icon_foreground_inset: 24
             remove_alpha_ios: true
           EOF
           flutter pub get
           dart run flutter_launcher_icons -f flutter_launcher_icons.yaml
+          test -s android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml
+          grep -q 'ic_launcher_foreground' android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml
 
       - name: Patch flutter
         run: |
@@ -289,7 +294,7 @@ jobs:
               cp ./target/${{ matrix.job.target }}/release/liblibrustdesk.so ./flutter/android/app/src/main/jniLibs/arm64-v8a/librustdesk.so
               # build flutter
               pushd flutter
-              flutter build apk "--${{ matrix.job.reltype }}" --target-platform android-arm64 --split-per-abi --build-name=1.0 --build-number=100
+              flutter build apk "--${{ matrix.job.reltype }}" --target-platform android-arm64 --split-per-abi --build-name=1.0 --build-number=101
               mv build/app/outputs/flutter-apk/app-arm64-v8a-${{ matrix.job.reltype }}.apk ../rustdesk-${{ env.VERSION }}-${{ matrix.job.arch }}${{ matrix.job.suffix }}.apk
             ;;
             armv7-linux-androideabi)
@@ -322,9 +327,9 @@ jobs:
           esac
           popd
           mkdir -p signed-apk; pushd signed-apk
-          mv ../rustdesk-${{ env.VERSION }}-${{ matrix.job.arch }}${{ matrix.job.suffix }}.apk Toptek-Remoto-Android-1.0-arm64.apk
+          mv ../rustdesk-${{ env.VERSION }}-${{ matrix.job.arch }}${{ matrix.job.suffix }}.apk Toptek-Remoto-Android-1.0-R2-arm64.apk
           APKSIGNER=$(find "${ANDROID_HOME}/build-tools" -name apksigner -type f | sort -V | tail -1)
-          "$APKSIGNER" verify --verbose --print-certs Toptek-Remoto-Android-1.0-arm64.apk > certificate.txt
+          "$APKSIGNER" verify --verbose --print-certs Toptek-Remoto-Android-1.0-R2-arm64.apk > certificate.txt
           grep -qi '42520c84' certificate.txt
           grep -qi '42520c842d4d04f94976eaa77da8cfd0d66937ef0ae1a35b44dd7c9479d11757' certificate.txt
           rm certificate.txt
@@ -332,6 +337,6 @@ jobs:
       - name: Upload Android internal test APK
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
         with:
-          name: Toptek-Remoto-Android-1.0-arm64-SIGNED-TEST
+          name: Toptek-Remoto-Android-1.0-R2-arm64-SIGNED-TEST
           path: signed-apk/*.apk
           if-no-files-found: error
