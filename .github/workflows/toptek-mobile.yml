@@ -156,6 +156,33 @@ jobs:
           EOF
           flutter pub get
           dart run flutter_launcher_icons -f flutter_launcher_icons.yaml
+          # Keep the generated adaptive icon background in colors.xml only.
+          python3 - <<'PY'
+          from pathlib import Path
+          import xml.etree.ElementTree as ET
+          folder = Path('android/app/src/main/res/values')
+          target = folder / 'colors.xml'
+          tree = ET.parse(target)
+          root = tree.getroot()
+          for node in list(root):
+              if node.get('name') == 'ic_launcher_background':
+                  root.remove(node)
+          ET.SubElement(root, 'color', {'name': 'ic_launcher_background'}).text = '#000000'
+          tree.write(target, encoding='utf-8', xml_declaration=True)
+          legacy = folder / 'ic_launcher_background.xml'
+          if legacy.exists():
+              tree = ET.parse(legacy)
+              root = tree.getroot()
+              for node in list(root):
+                  if node.get('name') == 'ic_launcher_background':
+                      root.remove(node)
+              if len(root):
+                  tree.write(legacy, encoding='utf-8', xml_declaration=True)
+              else:
+                  legacy.unlink()
+          matches = [(p, n) for p in folder.glob('*.xml') for n in ET.parse(p).getroot() if n.get('name') == 'ic_launcher_background']
+          assert len(matches) == 1, 'Duplicate adaptive icon background'
+          PY
           test -s android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml
           grep -q 'ic_launcher_foreground' android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml
 
