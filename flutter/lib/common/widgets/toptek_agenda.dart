@@ -277,10 +277,16 @@ class _ToptekAgendaState extends State<ToptekAgenda> {
       if (_busy) const LinearProgressIndicator(),
       if (_message.isNotEmpty) Padding(padding: const EdgeInsets.all(8), child: Text(_message)),
       if (_token.isEmpty) Expanded(child: ListView(padding: const EdgeInsets.all(12), children: [
-        const Text('Agenda Toptek — Acesso profissional'),
+        if (isMobile) ...[
+          Center(child: Image.asset('assets/toptek-mobile-icon.png', width: 112, height: 112)),
+          const SizedBox(height: 16),
+          const Center(child: Text('Agenda Toptek', style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: Color(0xffff861c)))),
+          const Center(child: Text('Acesso profissional')),
+          const SizedBox(height: 20),
+        ] else const Text('Agenda Toptek — Acesso profissional'),
         TextField(controller: _user, enabled: !_busy, autocorrect: false, enableSuggestions: false, decoration: const InputDecoration(labelText: 'Usuário')),
         TextField(controller: _password, enabled: !_busy, obscureText: true, autocorrect: false, enableSuggestions: false, decoration: const InputDecoration(labelText: 'Senha'), onSubmitted: (_) => _login()),
-        const SizedBox(height: 12), ElevatedButton(onPressed: _busy ? null : _login, child: const Text('Entrar')),
+        const SizedBox(height: 12), ElevatedButton(onPressed: _busy ? null : _login, style: isMobile ? ElevatedButton.styleFrom(backgroundColor: const Color(0xffff861c), foregroundColor: Colors.black, minimumSize: const Size.fromHeight(48)) : null, child: const Text('Entrar')),
       ])) else ...[
         Row(children: [Expanded(child: Text(_name, overflow: TextOverflow.ellipsis)),
           IconButton(tooltip: 'Atualizar', onPressed: _busy ? null : () => _refresh(), icon: const Icon(Icons.refresh)),
