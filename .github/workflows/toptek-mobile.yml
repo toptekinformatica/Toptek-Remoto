@@ -136,6 +136,20 @@ jobs:
           channel: "stable"
           flutter-version: ${{ env.ANDROID_FLUTTER_VERSION }}
 
+      - name: Generate Toptek mobile launcher icons
+        working-directory: flutter
+        run: |
+          test -s ../res/toptek-mobile-icon.png
+          cat > flutter_launcher_icons.yaml <<'EOF'
+          flutter_launcher_icons:
+            android: true
+            ios: true
+            image_path: "../res/toptek-mobile-icon.png"
+            remove_alpha_ios: true
+          EOF
+          flutter pub get
+          dart run flutter_launcher_icons -f flutter_launcher_icons.yaml
+
       - name: Patch flutter
         run: |
           cd $(dirname $(dirname $(which flutter)))
@@ -331,6 +345,20 @@ jobs:
         with:
           channel: "stable"
           flutter-version: ${{ env.FLUTTER_VERSION }}
+
+      - name: Generate Toptek mobile launcher icons
+        working-directory: flutter
+        run: |
+          test -s ../res/toptek-mobile-icon.png
+          cat > flutter_launcher_icons.yaml <<'EOF'
+          flutter_launcher_icons:
+            android: true
+            ios: true
+            image_path: "../res/toptek-mobile-icon.png"
+            remove_alpha_ios: true
+          EOF
+          flutter pub get
+          dart run flutter_launcher_icons -f flutter_launcher_icons.yaml
 
       - name: Patch flutter
         run: |
