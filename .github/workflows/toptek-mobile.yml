@@ -143,19 +143,51 @@ jobs:
         working-directory: flutter
         run: |
           test -s ../res/toptek-mobile-icon.png
+          python3 -m venv /tmp/toptek-icon-env
+          /tmp/toptek-icon-env/bin/pip install Pillow==11.3.0
+          (cd .. && /tmp/toptek-icon-env/bin/python scripts/toptek_icon_preview.py)
           cp ../res/toptek-mobile-icon.png assets/toptek-mobile-icon.png
           cat > flutter_launcher_icons.yaml <<'EOF'
           flutter_launcher_icons:
             android: true
             ios: false
-            image_path: "../res/toptek-mobile-icon.png"
+            image_path: "../toptek-icon-preview/launcher-foreground.png"
             adaptive_icon_background: "#000000"
-            adaptive_icon_foreground: "../res/toptek-mobile-icon.png"
-            adaptive_icon_foreground_inset: 36
+            adaptive_icon_foreground: "../toptek-icon-preview/launcher-foreground.png"
+            adaptive_icon_foreground_inset: 0
             remove_alpha_ios: true
           EOF
           flutter pub get
           dart run flutter_launcher_icons -f flutter_launcher_icons.yaml
+          # Explicitly replace adaptive foreground at every density, independent of generator inset.
+          /tmp/toptek-icon-env/bin/python - <<'PY'
+          from pathlib import Path
+          from PIL import Image
+          import xml.etree.ElementTree as ET
+          res = Path('android/app/src/main/res')
+          fg = Image.open('../toptek-icon-preview/launcher-foreground.png')
+          splash = Image.open('../toptek-icon-preview/splash.png')
+          for density, size in [('mdpi',108),('hdpi',162),('xhdpi',216),('xxhdpi',324),('xxxhdpi',432)]:
+              folder = res / ('mipmap-' + density)
+              folder.mkdir(exist_ok=True)
+              fg.resize((size,size), Image.Resampling.LANCZOS).save(folder/'ic_launcher_foreground.png')
+          drawable = res/'drawable-nodpi'
+          drawable.mkdir(exist_ok=True)
+          splash.resize((288,288), Image.Resampling.LANCZOS).save(drawable/'toptek_splash.png')
+          xml = '<layer-list xmlns:android="http://schemas.android.com/apk/res/android"><item android:drawable="@android:color/black"/><item android:width="288dp" android:height="288dp" android:gravity="center" android:drawable="@drawable/toptek_splash"/></layer-list>'
+          for folder in ['drawable','drawable-v21']:
+              (res/folder/'launch_background.xml').write_text(xml)
+          ns = '{http://schemas.android.com/apk/res/android}'
+          for folder in ['values','values-night']:
+              base = res/folder/'styles.xml'
+              tree = ET.parse(base)
+              launch = tree.getroot().find("./style[@name='LaunchTheme']")
+              for name,value in [('android:windowSplashScreenBackground','#000000'),('android:windowSplashScreenAnimatedIcon','@drawable/toptek_splash')]:
+                  ET.SubElement(launch,'item',{'name':name}).text = value
+              dest = res/(folder+'-v31')
+              dest.mkdir(exist_ok=True)
+              tree.write(dest/'styles.xml',encoding='utf-8',xml_declaration=True)
+          PY
           # Keep the generated adaptive icon background in colors.xml only.
           python3 - <<'PY'
           from pathlib import Path
@@ -321,7 +353,7 @@ jobs:
               cp ./target/${{ matrix.job.target }}/release/liblibrustdesk.so ./flutter/android/app/src/main/jniLibs/arm64-v8a/librustdesk.so
               # build flutter
               pushd flutter
-              flutter build apk "--${{ matrix.job.reltype }}" --target-platform android-arm64 --split-per-abi --build-name=1.0 --build-number=102
+              flutter build apk "--${{ matrix.job.reltype }}" --target-platform android-arm64 --split-per-abi --build-name=1.0 --build-number=103
               mv build/app/outputs/flutter-apk/app-arm64-v8a-${{ matrix.job.reltype }}.apk ../rustdesk-${{ env.VERSION }}-${{ matrix.job.arch }}${{ matrix.job.suffix }}.apk
             ;;
             armv7-linux-androideabi)
@@ -354,9 +386,9 @@ jobs:
           esac
           popd
           mkdir -p signed-apk; pushd signed-apk
-          mv ../rustdesk-${{ env.VERSION }}-${{ matrix.job.arch }}${{ matrix.job.suffix }}.apk Toptek-Remoto-Android-1.0-R3-arm64.apk
+          mv ../rustdesk-${{ env.VERSION }}-${{ matrix.job.arch }}${{ matrix.job.suffix }}.apk Toptek-Remoto-Android-1.0-R4-arm64.apk
           APKSIGNER=$(find "${ANDROID_HOME}/build-tools" -name apksigner -type f | sort -V | tail -1)
-          "$APKSIGNER" verify --verbose --print-certs Toptek-Remoto-Android-1.0-R3-arm64.apk > certificate.txt
+          "$APKSIGNER" verify --verbose --print-certs Toptek-Remoto-Android-1.0-R4-arm64.apk > certificate.txt
           grep -qi '42520c84' certificate.txt
           grep -qi '42520c842d4d04f94976eaa77da8cfd0d66937ef0ae1a35b44dd7c9479d11757' certificate.txt
           rm certificate.txt
@@ -364,6 +396,6 @@ jobs:
       - name: Upload Android internal test APK
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
         with:
-          name: Toptek-Remoto-Android-1.0-R3-arm64-SIGNED-TEST
+          name: Toptek-Remoto-Android-1.0-R4-arm64-SIGNED-TEST
           path: signed-apk/*.apk
           if-no-files-found: error
