@@ -1,0 +1,19 @@
+name: Toptek icon preview only
+on:
+  workflow_dispatch:
+  push:
+    branches: [toptek-mobile-dev]
+    paths: ['.github/workflows/toptek-icon-preview.yml']
+permissions:
+  contents: read
+jobs:
+  preview:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 -m venv /tmp/toptek-preview && /tmp/toptek-preview/bin/pip install Pillow==11.3.0
+      - run: /tmp/toptek-preview/bin/python scripts/toptek_icon_preview.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Toptek-icon-preview
+          path: toptek-icon-preview/
