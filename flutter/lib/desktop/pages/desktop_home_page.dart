@@ -90,6 +90,17 @@ class _DesktopHomePageState extends State<DesktopHomePage>
         child: loadLogo(),
       ),
       buildTip(context),
+      if (isWindows)
+        TextButton.icon(
+          icon: const Icon(Icons.system_update_alt),
+          label: const Text('Atualizações Toptek'),
+          onPressed: () async {
+            await launchUrl(
+              Uri.parse('https://github.com/toptekinformatica/Toptek-Remoto/releases/tag/toptek-tecnicos'),
+              mode: LaunchMode.externalApplication,
+            );
+          },
+        ),
       if (!isOutgoingOnly) buildIDBoard(context),
       if (!isOutgoingOnly) buildPasswordBoard(context),
       FutureBuilder<Widget>(
