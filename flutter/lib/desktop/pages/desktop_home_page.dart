@@ -59,6 +59,57 @@ class _DesktopHomePageState extends State<DesktopHomePage>
   static const int toptekBuild = 403;
   static const String toptekUpdateChannel = 'tecnicos';
 
+  bool _toptekChecking = false;
+  int? _toptekAvailableBuild;
+  Timer? _toptekCheckTimer;
+
+  Future<void> _checkToptekUpdate({bool manual = false}) async {
+    if (!isWindows || _toptekChecking) return;
+    _toptekChecking = true;
+    final client = HttpClient()..connectionTimeout = const Duration(seconds: 5);
+    try {
+      final uri = Uri.parse('https://agenda.toptekinfo.com.br:9443/updates/$toptekUpdateChannel.json');
+      final request = await client.getUrl(uri).timeout(const Duration(seconds: 8));
+      request.followRedirects = false;
+      final response = await request.close().timeout(const Duration(seconds: 8));
+      if (response.statusCode != 200) throw StateError('Manifest unavailable');
+      final bytes = <int>[];
+      await for (final chunk in response.timeout(const Duration(seconds: 8))) {
+        if (bytes.length + chunk.length > 16384) throw StateError('Manifest too large');
+        bytes.addAll(chunk);
+      }
+      final data = jsonDecode(utf8.decode(bytes));
+      if (data is! Map || data['channel'] != toptekUpdateChannel ||
+          data['build'] is! int) throw StateError('Invalid manifest');
+      final int build = data['build'];
+      if (!mounted) return;
+      if (build > toptekBuild && (manual || _toptekAvailableBuild != build)) {
+        _toptekAvailableBuild = build;
+        await showDialog<void>(
+          context: context,
+          builder: (ctx) => AlertDialog(
+            title: const Text('Atualização Toptek disponível'),
+            content: const Text('Uma nova versão foi publicada. A instalação automática ainda não está habilitada nesta versão de teste.'),
+            actions: [
+              TextButton(onPressed: () => Navigator.of(ctx).pop(), child: const Text('Mais tarde')),
+            ],
+          ),
+        );
+      } else if (manual && build <= toptekBuild) {
+        ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+          const SnackBar(content: Text('Toptek Remoto está atualizado.')));
+      }
+    } catch (_) {
+      if (manual && mounted) {
+        ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+          const SnackBar(content: Text('Não foi possível consultar atualizações. Tente mais tarde.')));
+      }
+    } finally {
+      client.close(force: true);
+      _toptekChecking = false;
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     super.build(context);
@@ -98,12 +149,7 @@ class _DesktopHomePageState extends State<DesktopHomePage>
         TextButton.icon(
           icon: const Icon(Icons.system_update_alt),
           label: const Text('Atualizações Toptek'),
-          onPressed: () async {
-            await launchUrl(
-              Uri.parse('https://github.com/toptekinformatica/Toptek-Remoto/releases/tag/toptek-tecnicos'),
-              mode: LaunchMode.externalApplication,
-            );
-          },
+          onPressed: () => _checkToptekUpdate(manual: true),
         ),
       if (!isOutgoingOnly) buildIDBoard(context),
       if (!isOutgoingOnly) buildPasswordBoard(context),
@@ -700,6 +746,12 @@ class _DesktopHomePageState extends State<DesktopHomePage>
   @override
   void initState() {
     super.initState();
+    if (isWindows) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _checkToptekUpdate();
+      });
+      _toptekCheckTimer = Timer.periodic(const Duration(hours: 24), (_) => _checkToptekUpdate());
+    }
     _updateTimer = periodic_immediate(const Duration(seconds: 1), () async {
       await gFFI.serverModel.fetchID();
       final error = await bind.mainGetError();
@@ -873,6 +925,7 @@ class _DesktopHomePageState extends State<DesktopHomePage>
 
   @override
   void dispose() {
+    _toptekCheckTimer?.cancel();
     _uniLinksSubscription?.cancel();
     Get.delete<RxBool>(tag: 'stop-service');
     _updateTimer?.cancel();
