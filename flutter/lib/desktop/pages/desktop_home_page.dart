@@ -55,6 +55,10 @@ class _DesktopHomePageState extends State<DesktopHomePage>
 
   final GlobalKey _childKey = GlobalKey();
 
+  // Toptek update channel: independent of the upstream RustDesk version.
+  static const int toptekBuild = 303;
+  static const String toptekUpdateChannel = 'clientes';
+
   @override
   Widget build(BuildContext context) {
     super.build(context);
