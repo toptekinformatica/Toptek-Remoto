@@ -74,6 +74,16 @@ jobs:
         with:
           version: ${{ env.LLVM_VERSION }}
 
+      - name: Ensure unzip is available
+        shell: powershell
+        run: |
+          choco install unzip -y --no-progress
+          if ($LASTEXITCODE -ne 0) { throw "unzip installation failed" }
+          "C:\ProgramData\chocolatey\bin" | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+      - name: Verify unzip
+        shell: bash
+        run: command -v unzip
+
       - name: Install flutter
         id: flutter
         # arm64 builds with FLUTTER_WINDOWS_ARM_VERSION (>=3.44); x64 stays on FLUTTER_VERSION.
