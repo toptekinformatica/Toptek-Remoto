@@ -163,7 +163,7 @@ class _InstallPageBodyState extends State<_InstallPageBody>
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(translate('Installation'),
+              Text('Instalação Toptek Remoto',
                   style: Theme.of(context).textTheme.headlineMedium),
               Table(
                 columnWidths: const {
@@ -211,7 +211,7 @@ class _InstallPageBodyState extends State<_InstallPageBody>
                   .marginOnly(bottom: 7),
               Option(desktopicon, label: 'Create desktop icon')
                   .marginOnly(bottom: 7),
-              Option(printer, label: 'Install {$appName} Printer'),
+              Option(printer, label: 'Instalar impressora Toptek Remoto'),
               Container(
                   padding: EdgeInsets.all(12),
                   decoration: BoxDecoration(
