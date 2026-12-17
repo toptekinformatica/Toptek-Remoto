@@ -57,7 +57,7 @@ class _DesktopHomePageState extends State<DesktopHomePage>
 
   final GlobalKey _childKey = GlobalKey();
 
-  static const int toptekBuild = 405;
+  static const int toptekBuild = 406;
   static const String toptekUpdateChannel = 'tecnicos';
   bool _toptekChecking = false;
   double? _toptekDownloadProgress;
