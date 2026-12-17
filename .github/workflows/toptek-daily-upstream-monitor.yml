@@ -15,7 +15,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: 7616bd7e70c33249fa5d6e63ecf5f1f58790786b
+          ref: e1e45dc027274d0a07189679de1cf979b4336116
           fetch-depth: 0
           persist-credentials: false
       - name: Validate policy
@@ -23,10 +23,17 @@ jobs:
       - name: Check official releases
         shell: bash
         run: python3 scripts/toptek_upstream_check.py --baseline 1.5.3 | tee upstream-report.json
-      - name: Simulate integration without publishing
+      - name: Prepare candidate code without publishing
         run: |
           candidate=$(python3 -c 'import json; d=json.load(open("upstream-report.json")); print(d["candidate"] if d["eligible"] else "")')
-          if [ -n "$candidate" ]; then bash scripts/toptek_sync_dry_run.sh "$candidate"; fi
+          if [ -n "$candidate" ]; then bash scripts/toptek_sync_candidate.sh "$candidate" "$RUNNER_TEMP/toptek-candidates"; fi
+      - name: Store candidate bundles
+        uses: actions/upload-artifact@v4
+        with:
+          name: toptek-upstream-candidates
+          path: ${{ runner.temp }}/toptek-candidates/
+          if-no-files-found: ignore
+          retention-days: 7
       - name: Report
         if: always()
         run: |
