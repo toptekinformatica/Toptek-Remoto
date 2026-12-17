@@ -57,7 +57,7 @@ class _DesktopHomePageState extends State<DesktopHomePage>
 
   final GlobalKey _childKey = GlobalKey();
 
-  static const int toptekBuild = 404;
+  static const int toptekBuild = 405;
   static const String toptekUpdateChannel = 'tecnicos';
   bool _toptekChecking = false;
   int? _toptekAvailableBuild;
@@ -138,13 +138,14 @@ class _DesktopHomePageState extends State<DesktopHomePage>
           data['build'] is! int) throw StateError('Invalid manifest');
       final int build = data['build'];
       if (!mounted) return;
-      if (build > toptekBuild && (manual || _toptekAvailableBuild != build)) {
-        _toptekAvailableBuild = build;
+      final previousBuild = _toptekAvailableBuild;
+      setState(() { _toptekAvailableBuild = build > toptekBuild ? build : null; });
+      if (build > toptekBuild && (manual || previousBuild != build)) {
         final accepted = await showDialog<bool>(
           context: context,
           builder: (ctx) => AlertDialog(
             title: const Text('Atualização Toptek disponível'),
-            content: const Text('Salve seu trabalho e encerre os atendimentos remotos antes de atualizar. O instalador será baixado e verificado automaticamente.'),
+            content: Text('Versão atual: R${toptekBuild ~/ 100}.${toptekBuild % 100}\nNova versão: R${build ~/ 100}.${build % 100}\n\nSalve seu trabalho e encerre os atendimentos remotos antes de atualizar.'),
             actions: [
               TextButton(onPressed: () => Navigator.of(ctx).pop(false), child: const Text('Mais tarde')),
               FilledButton(onPressed: () => Navigator.of(ctx).pop(true), child: const Text('Atualizar agora')),
@@ -197,9 +198,11 @@ class _DesktopHomePageState extends State<DesktopHomePage>
           alignment: Alignment.center,
           child: loadPowered(context),
         ),
-      Align(
-        alignment: Alignment.center,
-        child: loadLogo(),
+      Container(
+        width: double.infinity,
+        decoration: const BoxDecoration(color: Colors.black, border: Border(bottom: BorderSide(color: Color(0xFFFF8500), width: 2))),
+        padding: const EdgeInsets.symmetric(vertical: 8),
+        child: Center(child: loadLogo()),
       ),
       buildTip(context),
       if (!isOutgoingOnly) buildIDBoard(context),
@@ -254,14 +257,14 @@ class _DesktopHomePageState extends State<DesktopHomePage>
                     children: children,
                   ),
                 )),
-                if (isWindows)
+                if (isWindows && _toptekAvailableBuild != null)
                   Padding(
                     padding: EdgeInsets.only(left: isOutgoingOnly ? 36 : 6, right: 6, bottom: 6),
                     child: Align(
                       alignment: Alignment.centerLeft,
                       child: TextButton.icon(
                         icon: const Icon(Icons.system_update_alt, size: 18),
-                        label: const Text('Atualizações Toptek', style: TextStyle(fontSize: 12)),
+                        label: const Text('Atualização disponível', style: TextStyle(fontSize: 12)),
                         onPressed: () => _checkToptekUpdate(manual: true),
                       ),
                     ),
