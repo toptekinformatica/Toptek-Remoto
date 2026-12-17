@@ -5,6 +5,7 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+  issues: write
 concurrency:
   group: toptek-daily-upstream-monitor
   cancel-in-progress: false
@@ -15,7 +16,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: e1e45dc027274d0a07189679de1cf979b4336116
+          ref: 259d1cc99d2fba4f13e49abf866eea60f9afbee4
           fetch-depth: 0
           persist-credentials: false
       - name: Validate policy
@@ -34,6 +35,20 @@ jobs:
           path: ${{ runner.temp }}/toptek-candidates/
           if-no-files-found: ignore
           retention-days: 7
+      - name: Notify review required
+        if: success()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          tag=$(python3 -c 'import json; d=json.load(open("upstream-report.json")); print(d["candidate"] if d["eligible"] else "")')
+          if [ -z "$tag" ]; then exit 0; fi
+          [[ "$tag" =~ ^v?[0-9]+\.[0-9]+\.[0-9]+$ ]] || exit 2
+          title="Toptek upstream $tag - review required"
+          existing=$(gh issue list --state all --search "in:title $title" --json title --jq '.[].title')
+          if ! grep -Fxq "$title" <<< "$existing"; then
+            gh issue create --title "$title" --body "Candidate code prepared. Review security, branding and Windows compatibility before compiling or publishing. Run: https://github.com/$GH_REPO/actions/runs/$GITHUB_RUN_ID"
+          fi
       - name: Report
         if: always()
         run: |
