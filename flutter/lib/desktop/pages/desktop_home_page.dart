@@ -60,6 +60,7 @@ class _DesktopHomePageState extends State<DesktopHomePage>
   static const int toptekBuild = 304;
   static const String toptekUpdateChannel = 'clientes';
   bool _toptekChecking = false;
+  double? _toptekDownloadProgress;
   int? _toptekAvailableBuild;
   Timer? _toptekCheckTimer;
 
@@ -76,6 +77,7 @@ class _DesktopHomePageState extends State<DesktopHomePage>
     final directory = await Directory.systemTemp.createTemp('toptek-update-');
     final file = File('${directory.path}\\Toptek-Update.exe');
     bool launched = false;
+    if (mounted) setState(() => _toptekDownloadProgress = 0);
     try {
       final request = await client.getUrl(uri).timeout(const Duration(seconds: 15));
       request.followRedirects = false;
@@ -89,6 +91,9 @@ class _DesktopHomePageState extends State<DesktopHomePage>
           if (received > size) throw StateError('Invalid installer size');
           sink.add(chunk);
           await sink.flush();
+          if (mounted && (_toptekDownloadProgress == null || received == size || received / size - _toptekDownloadProgress! >= 0.01)) {
+            setState(() => _toptekDownloadProgress = received / size);
+          }
         }
       } finally {
         await sink.close();
@@ -101,6 +106,7 @@ class _DesktopHomePageState extends State<DesktopHomePage>
       await Process.start(file.path, [], mode: ProcessStartMode.detached);
       launched = true;
     } finally {
+      if (mounted) setState(() => _toptekDownloadProgress = null);
       if (!launched) await directory.delete(recursive: true);
     }
   }
@@ -257,7 +263,16 @@ class _DesktopHomePageState extends State<DesktopHomePage>
                     children: children,
                   ),
                 )),
-                if (isWindows && _toptekAvailableBuild != null)
+                if (_toptekDownloadProgress != null)
+                  Padding(
+                    padding: const EdgeInsets.all(8),
+                    child: Column(children: [
+                      Text('Baixando atualização: ${(_toptekDownloadProgress! * 100).floor()}%', style: const TextStyle(fontSize: 12)),
+                      const SizedBox(height: 6),
+                      LinearProgressIndicator(value: _toptekDownloadProgress),
+                    ]),
+                  )
+                else if (isWindows && _toptekAvailableBuild != null)
                   Padding(
                     padding: EdgeInsets.only(left: isOutgoingOnly ? 36 : 6, right: 6, bottom: 6),
                     child: Align(
