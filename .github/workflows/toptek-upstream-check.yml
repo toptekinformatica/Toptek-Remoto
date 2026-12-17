@@ -30,6 +30,13 @@ jobs:
         run: |
           candidate=$(python3 -c 'import json; d=json.load(open("upstream-report.json")); print(d["candidate"] if d["eligible"] else "")')
           if [ -n "$candidate" ]; then bash scripts/toptek_sync_candidate.sh "$candidate" "$RUNNER_TEMP/toptek-candidates"; fi
+      - name: Validate candidate build references
+        run: |
+          if [ -f "$RUNNER_TEMP/toptek-candidates/candidates.txt" ]; then
+            git checkout --detach "$GITHUB_SHA"
+            candidate=$(python3 -c 'import json; print(json.load(open("upstream-report.json"))["candidate"])')
+            bash scripts/toptek_candidate_refs.sh "$RUNNER_TEMP/toptek-candidates" "$candidate"
+          fi
       - name: Upload candidate bundles
         uses: actions/upload-artifact@v4
         with:
