@@ -35,6 +35,13 @@ jobs:
           path: ${{ runner.temp }}/toptek-candidates/
           if-no-files-found: ignore
           retention-days: 7
+      - name: Verify candidate references
+        run: |
+          if [ -f "$RUNNER_TEMP/toptek-candidates/candidates.txt" ]; then
+            git checkout --detach 259d1cc99d2fba4f13e49abf866eea60f9afbee4
+            tag=$(python3 -c 'import json; print(json.load(open("upstream-report.json"))["candidate"])')
+            bash scripts/toptek_candidate_refs.sh "$RUNNER_TEMP/toptek-candidates" "$tag" | tee "$RUNNER_TEMP/candidate-refs.txt"
+          fi
       - name: Notify review required
         if: success()
         env:
