@@ -8,6 +8,8 @@ on:
     paths:
       - '.github/workflows/toptek-upstream-check.yml'
       - 'scripts/toptek_upstream_check.py'
+      - 'scripts/toptek_sync_dry_run.sh'
+      - 'scripts/test_toptek_upstream_check.py'
 permissions:
   contents: read
 jobs:
