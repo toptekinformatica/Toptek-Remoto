@@ -1,5 +1,7 @@
 name: Toptek upstream release policy test
 on:
+  schedule:
+    - cron: '23 9 * * *'
   workflow_dispatch:
   push:
     branches: [toptek-upstream-sync-dev]
@@ -13,6 +15,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Test release policy
+        run: python3 -m unittest discover -s scripts -p test_toptek_upstream_check.py
       - name: Check stable upstream releases
         run: python3 scripts/toptek_upstream_check.py --baseline 1.5.3 | tee upstream-report.json
         shell: bash
