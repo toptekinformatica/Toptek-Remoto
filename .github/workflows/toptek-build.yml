@@ -3,7 +3,7 @@ name: Build Toptek Remoto
 on:
   workflow_dispatch:
   push:
-    branches: [toptek-r3.3-dev]
+    branches: [toptek-r3.4-dev]
     paths: ['.github/workflows/toptek-build.yml']
 permissions:
   contents: read
@@ -246,6 +246,6 @@ jobs:
       - name: Upload Toptek Windows installer
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
         with:
-          name: Toptek-Premium-R3.3-Windows-x64
+          name: Toptek-Premium-R3.4-Windows-x64
           path: ./SignOutput/Toptek Remoto.exe
           if-no-files-found: error
