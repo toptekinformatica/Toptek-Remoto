@@ -9,6 +9,7 @@ on:
       - '.github/workflows/toptek-upstream-check.yml'
       - 'scripts/toptek_upstream_check.py'
       - 'scripts/toptek_sync_dry_run.sh'
+      - 'scripts/toptek_sync_candidate.sh'
       - 'scripts/test_toptek_upstream_check.py'
 permissions:
   contents: read
@@ -25,10 +26,17 @@ jobs:
       - name: Check stable upstream releases
         run: python3 scripts/toptek_upstream_check.py --baseline 1.5.3 | tee upstream-report.json
         shell: bash
-      - name: Simulate eligible upstream merge
+      - name: Prepare eligible upstream candidates
         run: |
           candidate=$(python3 -c 'import json; d=json.load(open("upstream-report.json")); print(d["candidate"] if d["eligible"] else "")')
-          if [ -n "$candidate" ]; then bash scripts/toptek_sync_dry_run.sh "$candidate"; fi
+          if [ -n "$candidate" ]; then bash scripts/toptek_sync_candidate.sh "$candidate" "$RUNNER_TEMP/toptek-candidates"; fi
+      - name: Upload candidate bundles
+        uses: actions/upload-artifact@v4
+        with:
+          name: toptek-upstream-candidates
+          path: ${{ runner.temp }}/toptek-candidates/
+          if-no-files-found: ignore
+          retention-days: 7
       - name: Report
         if: always()
         run: cat upstream-report.json >> "$GITHUB_STEP_SUMMARY"
