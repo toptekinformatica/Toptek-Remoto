@@ -1,0 +1,33 @@
+name: Toptek daily upstream monitor
+on:
+  schedule:
+    - cron: '23 9 * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: toptek-daily-upstream-monitor
+  cancel-in-progress: false
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 7616bd7e70c33249fa5d6e63ecf5f1f58790786b
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Validate policy
+        run: python3 -m unittest discover -s scripts -p test_toptek_upstream_check.py
+      - name: Check official releases
+        shell: bash
+        run: python3 scripts/toptek_upstream_check.py --baseline 1.5.3 | tee upstream-report.json
+      - name: Simulate integration without publishing
+        run: |
+          candidate=$(python3 -c 'import json; d=json.load(open("upstream-report.json")); print(d["candidate"] if d["eligible"] else "")')
+          if [ -n "$candidate" ]; then bash scripts/toptek_sync_dry_run.sh "$candidate"; fi
+      - name: Report
+        if: always()
+        run: |
+          if [ -f upstream-report.json ]; then cat upstream-report.json >> "$GITHUB_STEP_SUMMARY"; fi
