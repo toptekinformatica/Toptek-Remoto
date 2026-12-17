@@ -103,7 +103,9 @@ class _DesktopHomePageState extends State<DesktopHomePage>
         throw StateError('Installer verification failed');
       }
       if (!mounted) return;
-      await Process.start(file.path, [], mode: ProcessStartMode.detached);
+      // Only an authenticated manifest may opt into the native update path.
+      final args = data['install_mode'] == 'native-update' ? <String>['--update'] : <String>[];
+      await Process.start(file.path, args, mode: ProcessStartMode.detached);
       launched = true;
     } finally {
       if (mounted) setState(() => _toptekDownloadProgress = null);
