@@ -202,7 +202,6 @@ class _DesktopHomePageState extends State<DesktopHomePage>
         child: loadLogo(),
       ),
       buildTip(context),
-      if (isWindows) TextButton.icon(icon: const Icon(Icons.system_update_alt), label: const Text('Atualizações Toptek'), onPressed: () => _checkToptekUpdate(manual: true)),
       if (!isOutgoingOnly) buildIDBoard(context),
       if (!isOutgoingOnly) buildPasswordBoard(context),
       FutureBuilder<Widget>(
@@ -248,14 +247,25 @@ class _DesktopHomePageState extends State<DesktopHomePage>
           children: [
             Column(
               children: [
-                SingleChildScrollView(
+                Expanded(child: SingleChildScrollView(
                   controller: _leftPaneScrollController,
                   child: Column(
                     key: _childKey,
                     children: children,
                   ),
-                ),
-                Expanded(child: Container())
+                )),
+                if (isWindows)
+                  Padding(
+                    padding: EdgeInsets.only(left: isOutgoingOnly ? 36 : 6, right: 6, bottom: 6),
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: TextButton.icon(
+                        icon: const Icon(Icons.system_update_alt, size: 18),
+                        label: const Text('Atualizações Toptek', style: TextStyle(fontSize: 12)),
+                        onPressed: () => _checkToptekUpdate(manual: true),
+                      ),
+                    ),
+                  )
               ],
             ),
             if (isOutgoingOnly)
