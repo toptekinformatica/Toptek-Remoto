@@ -15,10 +15,18 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
       - name: Test release policy
         run: python3 -m unittest discover -s scripts -p test_toptek_upstream_check.py
       - name: Check stable upstream releases
         run: python3 scripts/toptek_upstream_check.py --baseline 1.5.3 | tee upstream-report.json
         shell: bash
+      - name: Simulate eligible upstream merge
+        run: |
+          candidate=$(python3 -c 'import json; d=json.load(open("upstream-report.json")); print(d["candidate"] if d["eligible"] else "")')
+          if [ -n "$candidate" ]; then bash scripts/toptek_sync_dry_run.sh "$candidate"; fi
       - name: Report
+        if: always()
         run: cat upstream-report.json >> "$GITHUB_STEP_SUMMARY"
