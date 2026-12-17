@@ -1,0 +1,20 @@
+name: Toptek upstream release policy test
+on:
+  workflow_dispatch:
+  push:
+    branches: [toptek-upstream-sync-dev]
+    paths:
+      - '.github/workflows/toptek-upstream-check.yml'
+      - 'scripts/toptek_upstream_check.py'
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check stable upstream releases
+        run: python3 scripts/toptek_upstream_check.py --baseline 1.5.3 | tee upstream-report.json
+        shell: bash
+      - name: Report
+        run: cat upstream-report.json >> "$GITHUB_STEP_SUMMARY"
